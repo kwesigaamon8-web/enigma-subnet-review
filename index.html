@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>ENIGMA · Subnet Review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f2;color:#162c32;font:15px/1.52 system-ui,sans-serif}
+main,header>div{width:min(1120px,93%);margin:auto}header{background:#112c33;color:#e5fff5;padding:21px 0}
+header>div,.row,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.brand{font-weight:750;letter-spacing:.18em;color:#95ebcc}.brand span{letter-spacing:0;color:white;font-weight:450;margin-left:13px}
+main{padding:28px 0 48px}h1{font-size:clamp(26px,4vw,38px);margin:0;letter-spacing:-.04em}h2{font-size:18px;margin:0}
+p{margin:5px 0 12px}small,.hint{color:#506570;font-size:13px}
+button,input,select{font:inherit;border:1px solid #afc3be;background:white;color:#173d3b;border-radius:7px;padding:8px 13px;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover{background:#e0f3ee}button.primary{background:#075f52;color:#fff;border-color:#075f52}button.primary:hover{background:#064b40}
+section,details,.metric{background:white;border:1px solid #d8e2de;padding:19px;border-radius:12px;margin:15px 0}
+summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:12px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric{margin:0}.metric strong{display:block;font-size:31px;line-height:1.4;letter-spacing:-.035em}.metric:first-child{border-top:4px solid #087663}
+.pill{padding:4px 10px;border-radius:4px;font-size:13px;background:#d8f3e8;color:#085646;font-weight:650}
+#strip{display:flex;gap:2px;margin:16px 0;min-height:36px}#strip i{flex:1;border-radius:3px}.steady{background:#c9dad8}.swap{background:#cc521e}.new{background:#15806a}.lost{background:#6354a4}
+.key{font-size:13px;display:flex;gap:16px;flex-wrap:wrap}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+#guide{border-left:4px solid #0c7966;background:#e3f6ee}#guide p{max-width:75ch}
+.scroll{overflow:auto;max-height:540px;margin:13px -5px 0}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:11px 12px;border-bottom:1px solid #e4ebe8}th{position:sticky;top:0;background:#edf4f1;color:#365349}tr:hover{background:#f6faf8}
+td:first-child{font-family:monospace;font-weight:bold}td:last-child{color:#914016}
+label{display:grid;gap:6px;font-size:14px;max-width:100%}
+#message{color:#903306;font-weight:600}#health{font-size:13px}
+@media(max-width:720px){.metrics{grid-template-columns:1fr 1fr}.metric,section{padding:12px}#strip{gap:1px}}
+@media print{button,nav,details,#guide{display:none}.scroll{overflow:visible;max-height:none}td,th{white-space:normal;overflow-wrap:anywhere;font-size:10px}}
+</style>
+<header><div><div class="brand">ENIGMA <span>Subnet Review</span></div><div id="health">Local analysis · No uploads</div></div></header>
+<main>
+<div class="row"><h1 id="headline">Subnet comparison</h1><span id="mode" class="pill">Synthetic demo</span></div>
+<p id="blocks" class="hint"></p>
+<nav><button id="tour" class="primary">Start walkthrough</button><button id="demo">Reset demo</button><button id="save">Download JSON report</button><button id="tests">Run checks</button></nav>
+<details id="load"><summary>Compare two Bittensor.ai metagraph files</summary>
+<p class="hint">Use complete v2 JSON responses from the same subnet generation and mechanism, earlier block first. Files stay in this tab. Max 8 MiB each.</p>
+<div class="row"><label>Earlier block<input type="file" id="before" accept=".json"></label><label>Later block<input type="file" id="after" accept=".json"></label><button id="compare" class="primary">Compare files</button></div></details>
+<p id="message" role="alert"></p><p id="result" role="status"></p>
+<section id="guide" hidden><h2 id="topic"></h2><p id="explain"></p><button id="next">Next</button> <button id="exit">End walkthrough</button></section>
+<div id="report">
+<div class="metrics" id="metrics"></div>
+<section><h2>Who occupies each slot?</h2><div id="strip" aria-hidden="true"></div><div class="key" id="legend"></div>
+<p class="hint">Each column represents one observed UID, ordered left to right. Use the table for exact identifiers and changes.</p></section>
+<section><div class="row"><h2>Hotkey history</h2><div class="row">
+<select id="filter" aria-label="Filter rows"><option value="all">All hotkeys</option><option value="churn">Changed slots</option><option value="permits">Permit changes</option><option value="cutoff">Validator cutoff</option><option value="drops">Incentive drops</option></select>
+<input type="search" id="query" placeholder="Find hotkey or UID" aria-label="Find hotkey or UID"></div></div>
+<div class="scroll"><table><thead><tr><th>Hotkey</th><th>UID then → now</th><th>Identity</th><th>Permit now</th><th>Incentive Δ (pp)</th><th>Review</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="count" class="hint"></p>
+</section>
+<details><summary>How to interpret the review</summary>
+<p>Rows follow public hotkeys across the two captures. A new occupant gets no inherited score. A missing identity means absent from that snapshot, without attributing a cause. A hotkey can move to another UID.</p>
+<p>Incentive change is in percentage points, only for the same hotkey without a validator permit in either file. Changes in permit status appear separately. A dash means unavailable or inapplicable.</p>
+<p>Cutoff warnings apply only to current permit holders. The remaining budget equals cutoff minus the number of blocks since the last weight update. A zero means exactly at the boundary. A negative value does not itself prove inactivity. The chain's activity flag is shown separately. Missing values remain unknown.</p>
+</details></div>
+<footer class="hint">ENIGMA · Bittensor developer tools · Offline review of two observations. No wallet required.</footer>
+</main>
+<script id="engine">
+"use strict";
+function check(condition, msg) { if(!condition) throw Error(msg); }
+function uint(n){return Number.isSafeInteger(n)&&n>=0}
+function parseSnapshot(file){
+  const {meta:m,data:d}=file||{};
+  check(m&&[m.netuid,m.at?.height,m.mechanism,m.generation].every(uint),'Missing or invalid subnet, generation, mechanism or block.');
+  check(m.at.finalized===true,'Use finalized snapshots only.');
+  const limit=m.activity_cutoff_blocks;
+  check(limit==null||uint(limit),'Invalid activity cutoff.');
+  check(Array.isArray(d?.neurons)&&d.neurons.length>0&&d.neurons.length<=4096&&d.summary?.neurons===d.neurons.length,'Incomplete snapshot. Verify the neuron count.');
+  const keys=new Map(), slots=new Map();
+  for(const n of d.neurons){
+    check(uint(n?.uid)&&!slots.has(n.uid),'Duplicate or invalid UID.');
+    const key=n.hotkey;
+    check(typeof key==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(key)&&!keys.has(key),'Missing, duplicate or invalid hotkey.');
+    for(const f of ['validator_permit','active'])check(n[f]==null||typeof n[f]==='boolean','Invalid activity or permit value.');
+    const last=n.last_update_height;
+    check(last==null||(uint(last)&&last<=m.at.height),'Last update is outside the snapshot.');
+    const score=n.incentive_ratio;
+    check(score==null||(typeof score==='string'&&/^(0(\.\d{1,6})?|1(\.0{1,6})?)$/.test(score)),'Expected an incentive decimal string between 0 and 1.');
+    const row={uid:n.uid,key,permit:n.validator_permit??null,active:n.active??null,
+      micro:score==null?null:Math.round(Number(score)*1000000),
+      left:n.validator_permit===true&&limit!=null&&last!=null?limit-(m.at.height-last):null};
+    keys.set(key,row);slots.set(n.uid,key);
+  }
+  return {subnet:m.netuid,generation:m.generation,mechanism:m.mechanism,height:m.at.height,keys,slots};
+}
+function review(before,after){
+  const a=parseSnapshot(before),b=parseSnapshot(after);
+  for(const f of ['subnet','generation','mechanism']) check(a[f]===b[f],'Different '+f+'. Choose comparable snapshots.');
+  check(a.height<b.height,'The second block must be later.');
+  const slots=[...new Set([...a.slots.keys(),...b.slots.keys()])].sort((x,y)=>x-y).map(uid=>{
+    const old=a.slots.get(uid)??null,now=b.slots.get(uid)??null;
+    return {uid,old,now,state:!old?'new':!now?'lost':old===now?'steady':'swap'};
+  });
+  const rows=[];
+  for(const key of new Set([...a.keys.keys(),...b.keys.keys()])){
+    const x=a.keys.get(key),y=b.keys.get(key);
+    const identity=!x?'Joined':!y?'Absent':x.uid===y.uid?'Retained':'Moved';
+    const permitChange=x?.permit!=null&&y?.permit!=null&&x.permit!==y.permit;
+    const delta=x?.permit===false&&y?.permit===false&&x.micro!=null&&y.micro!=null?(y.micro-x.micro)/10000:null;
+    const notes=[];
+    if(permitChange) notes.push(y.permit?'Permit gained':'Permit lost');
+    if(y?.permit===true){
+      if(y.active===false)notes.push('Flagged inactive');
+      if(y.active===null)notes.push('Activity unknown');
+      notes.push(y.left===null?'Cutoff unknown':y.left<0?(-y.left)+' blocks past':y.left===0?'At cutoff':y.left+' blocks left');
+    } else if(y&&y.permit===null)notes.push('Permit unknown');
+    rows.push({key,from:x?.uid??null,to:y?.uid??null,identity,permit:y?.permit??null,permitChange,
+      deltaPP:delta,remaining:y?.left??null,active:y?.active??null,notes});
+  }
+  rows.sort((p,q)=>(p.to??p.from)-(q.to??q.from)||(p.key<q.key?-1:1));
+  const summary={replaced:slots.filter(s=>s.state==='swap').length,joined:rows.filter(r=>r.identity==='Joined').length,
+    absent:rows.filter(r=>r.identity==='Absent').length,permits:rows.filter(r=>r.permitChange).length,
+    overdue:rows.filter(r=>r.remaining!==null&&r.remaining<0).length};
+  return {netuid:a.subnet,generation:a.generation,mechanism:a.mechanism,from:a.height,to:b.height,summary,slots,rows};
+}
+function sample(later){
+  const height=later?8240360:8240000;
+  const neurons=Array.from({length:24},(_,uid)=>{
+    const id=later?({3:31,7:32,10:11,11:10,16:33}[uid]??uid):uid;
+    const validator=[0,4,8,12,later?20:21].includes(id);
+    const age=({0:101,4:720,8:745,12:222}[id]??300);
+    return {uid,hotkey:'demo-'+String(id).padStart(2,'0'),validator_permit:validator,
+      active:validator&&age<=720,last_update_height:height-age,
+      incentive_ratio:validator?'0.000000':(id===10?(later?'0.020000':'0.080000'):(.02+(id%6)*.005).toFixed(6))};
+  });
+  return {meta:{netuid:17,generation:8100000,mechanism:0,activity_cutoff_blocks:720,at:{height,finalized:true}},data:{summary:{neurons:neurons.length},neurons}};
+}
+function runChecks(){
+  let count=0;
+  function ok(b,name){check(b,'Check failed · '+name);count++}
+  function reject(edit,name){const a=sample(false),b=sample(true);edit(b);let failed=false;try{review(a,b)}catch{failed=true}ok(failed,name)}
+  const a=sample(false),b=sample(true),r=review(a,b);
+  const row=id=>r.rows.find(x=>x.key==='demo-'+id);
+  ok(r.summary.replaced===5,'reassigned UIDs');ok(r.summary.joined===3&&r.summary.absent===3,'turnover');
+  ok(row('10').deltaPP===-6&&row('10').to===11,'moves');ok(row('31').deltaPP===null,'new occupant');
+  ok(row('04').remaining===0&&r.summary.overdue===1,'inclusive cutoff');ok(row('08').remaining===-25,'past cutoff');
+  ok(row('01').remaining===null,'miner');ok(r.summary.permits===2&&row('21').deltaPP===null,'role switch');
+  b.data.neurons.reverse();ok(JSON.stringify(r)===JSON.stringify(review(a,b)),'input order');
+  b.meta.activity_cutoff_blocks=null;ok(review(a,b).summary.overdue===0,'missing cutoff');
+  const n=b.data.neurons.find(x=>x.uid===1);n.incentive_ratio=null;
+  ok(review(a,b).rows.find(x=>x.to===1).deltaPP===null,'missing incentive');
+  reject(b=>b.meta.netuid++,'subnet');reject(b=>b.meta.mechanism++,'mechanism');reject(b=>b.meta.generation++,'generation');
+  reject(b=>b.meta.at.height=a.meta.at.height,'same block');reject(b=>b.meta.at.finalized=false,'pending');
+  reject(b=>b.data.neurons.pop(),'truncated');reject(b=>b.data.neurons[1].uid=0,'duplicate UID');
+  reject(b=>b.data.neurons[1].hotkey='demo-00','duplicate hotkey');reject(b=>b.data.neurons[0].hotkey=null,'unknown identity');
+  reject(b=>b.data.neurons[0].incentive_ratio='1.1','invalid ratio');reject(b=>b.data.neurons[0].active=1,'invalid flag');
+  reject(b=>b.data.neurons[0].last_update_height=b.meta.at.height+1,'future activity');
+  return count;
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,str,cls)=>{const e=document.createElement(tag);if(str!=null)e.textContent=str;if(cls)e.className=cls;return e};
+let current=null, step=0, ticket=0;
+const filters={
+  all:()=>true,churn:r=>r.identity!=='Retained',permits:r=>r.permitChange,
+  cutoff:r=>r.permit===true&&(r.remaining===null||r.remaining<=0||r.active===false),
+  drops:r=>r.deltaPP!==null&&r.deltaPP<0
+};
+function table(){
+  const term=$('query').value.trim().toLowerCase();
+  const visible=current.rows.filter(r=>filters[$('filter').value](r)&&(!term||r.key.toLowerCase().includes(term)||[r.from,r.to].some(v=>v!==null&&String(v)===term)));
+  $('rows').replaceChildren();
+  for(const r of visible){
+    const tr=el('tr');
+    for(const val of [r.key,(r.from??'—')+' → '+(r.to??'—'),r.identity,r.permit===null?'—':r.permit?'Yes':'No',
+      r.deltaPP===null?'—':(r.deltaPP>0?'+':'')+r.deltaPP.toFixed(4),r.notes.join(' · ')||'—'])tr.append(el('td',val));
+    $('rows').append(tr);
+  }
+  $('count').textContent=visible.length+' of '+current.rows.length+' hotkeys shown · pp means percentage points';
+}
+function render(data,demo){
+  current={source:demo?'synthetic':'local files',...data};
+  $('mode').textContent=demo?'Synthetic demo':'Local files';
+  $('headline').textContent='Subnet '+data.netuid+' / Change review';
+  $('blocks').textContent='Block '+data.from.toLocaleString('en-US')+' → '+data.to.toLocaleString('en-US')+'   ·   Mechanism '+data.mechanism+'   ·   Generation '+data.generation;
+  $('metrics').replaceChildren();const s=data.summary;
+  for(const [label,value,detail] of [['Changed occupants',s.replaced,'UIDs in both files'],['New hotkeys',s.joined,s.absent+' no longer present'],['Permit changes',s.permits,'Continuing hotkeys'],['Past cutoff',s.overdue,'Current validators']]){
+    const card=el('div',null,'metric');card.append(el('small',label),el('strong',value),el('small',detail));$('metrics').append(card);
+  }
+  $('strip').replaceChildren();$('legend').replaceChildren();
+  for(const slot of data.slots){const bar=el('i',null,slot.state);bar.title='UID '+slot.uid+' · '+(slot.old??'—')+' → '+(slot.now??'—');$('strip').append(bar)}
+  for(const [state,label] of Object.entries({steady:'Same occupant',swap:'Changed occupant',new:'New slot',lost:'Missing slot'})){
+    const item=el('span');item.append(el('i',null,state),label+' · '+data.slots.filter(s=>s.state===state).length);$('legend').append(item);
+  }
+  $('strip').style.gap=data.slots.length>160?'0px':'2px';
+  $('query').value='';$('filter').value='all';$('message').textContent='';$('result').textContent='';$('guide').hidden=true;table();
+}
+function reset(){ticket++;$('load').open=false;render(review(sample(false),sample(true)),true)}
+$('demo').onclick=reset;
+$('filter').onchange=table;$('query').oninput=table;
+$('tests').onclick=()=>{try{$('result').textContent=runChecks()+' checks passed on synthetic data.'}catch(e){$('result').textContent=e.message}};
+$('compare').onclick=async()=>{
+  const id=++ticket;
+  try{
+    const files=[$('before').files[0],$('after').files[0]];
+    check(files.every(f=>f&&f.size<=8*1024*1024),'Choose two files of up to 8 MiB each.');
+    const pair=await Promise.all(files.map(async f=>JSON.parse(await f.text())));
+    if(id!==ticket)return;
+    render(review(...pair),false);$('load').open=false;
+  }catch(e){if(id===ticket)$('message').textContent=(e instanceof SyntaxError?'Invalid JSON.':e.message)+' Previous report unchanged.'}
+};
+$('save').onclick=()=>{
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));
+  a.download='subnet-'+current.netuid+'-'+current.from+'-'+current.to+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+const guide=[
+ ['Five changed slots, three arrivals','UIDs 10 and 11 swapped occupants. The other three changed UIDs have new hotkeys. Counting every change as an arrival would overstate turnover by two.','churn',''],
+ ['Follow the participant','The hotkey demo-10 moved from UID 10 to 11. Its incentive fell from 8% to 2%. The six-point change follows the hotkey, even though its slot changed.','drops','demo-10'],
+ ['Check the roles','Two continuing participants changed permit status. Comparing miner scores across those transitions would mix different roles.','permits',''],
+ ['Check the boundary','The cutoff is 720 blocks. One validator is exactly at the cutoff and another is 25 blocks past it. Check the activity flag before taking action. Download JSON to preserve the complete comparison.','cutoff','']
+];
+function explain(){
+  const [title,detail,filter,query]=guide[step];$('guide').hidden=false;
+  $('topic').textContent=(step+1)+' / 4 · '+title;$('explain').textContent=detail;$('next').textContent=step===3?'Finish':'Next';
+  $('filter').value=filter;$('query').value=query;table();
+}
+$('tour').onclick=()=>{reset();step=0;explain()};
+$('next').onclick=()=>{if(++step===4)reset();else explain()};$('exit').onclick=reset;
+reset();
+</script>
+</html>
